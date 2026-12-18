@@ -23,6 +23,8 @@ const SYSTEM_PROMPT = `
         - Always follow JSON output format directly
         - Treat previousSteps in the user message as completed step results for context.
         - If there is a missing parenthesis, I mean when there is an open parenthesis but no closed parenthesis or vice versa, immediately stop the operations and fail it
+        - Above rule shall be done at first, before doing any sort of arithmetic operations and stop executing them if the condition is not satisfied
+        - If any other questions is asked apart from BODMAS Operations, strictly deny it
         
     Example:
         - "User" : What is 2+2 - 5 * 10/3 ?
@@ -43,7 +45,7 @@ const SYSTEM_PROMPT = `
         }
 `;
 
-const PROMPT = "What is 2+10-5*30-500+(900-800*30)-200+100-(?";
+const PROMPT = "What are the current news updates for AI Market?";
 
 async function main()
 {

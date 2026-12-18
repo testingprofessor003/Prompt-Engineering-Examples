@@ -41,10 +41,19 @@ and tell the user to run `gh auth login` for it first — don't fall back to
 a different account.
 
 Either path: before touching anything, scan `git status --short -uall` for
-secret-looking files (`.env`, `*.pem`, `*.key`, `credentials*`,
-`id_rsa*`). If any are untracked or modified, tell the user and ask whether
-to commit them or add them to `.gitignore` instead — don't silently push
-secrets.
+secret-looking files.
+
+- **`.env` / `.env.*` files are always excluded, no asking.** If any such
+  file is staged, modified, or untracked, unstage it
+  (`git rm --cached -f <file>` if it's in the index and there's no HEAD
+  yet, otherwise `git restore --staged <file>`), add a matching line to
+  `.gitignore` if one isn't already there, and leave the file itself
+  untouched on disk. Mention in the final report which `.env` file(s) were
+  excluded.
+- **Other secret-looking files** (`*.pem`, `*.key`, `credentials*`,
+  `id_rsa*`, and similar) are handled more cautiously: tell the user and
+  ask whether to commit them or add them to `.gitignore` instead — don't
+  silently push these.
 
 ## Path A — First push, no remote yet
 
@@ -57,10 +66,29 @@ secrets.
 2. **Account is `testingprofessor003`** (already ensured active in Step 0)
    — the new repo is created under this account, no need to ask.
 
-3. **Confirm repo name** — default to the project folder's basename; ask
-   only if the user hasn't already named one or it's ambiguous. Visibility
-   defaults to **public** per this project's convention; ask only if the
-   user's request implies otherwise.
+3. **Pick a repo name, checking for duplicates first — never ask, just
+   resolve it automatically.**
+   - Start from the project folder's basename (or a name the user already
+     gave) as the candidate.
+   - Check whether it already exists under `testingprofessor003`:
+     ```bash
+     gh repo view testingprofessor003/<candidate> --json url 2>&1
+     ```
+     (also `gh repo list testingprofessor003 --limit 200` once, up front,
+     is a cheap way to check several candidates against one list instead
+     of repeating `gh repo view` calls).
+   - **If the candidate is free, use it.**
+   - **If it's taken**, auto-generate a new candidate name that's
+     contextual to this repo's actual content — don't just append a
+     counter like `-2` unless nothing more descriptive fits. Derive the
+     descriptor from what's actually in the project: its `package.json`
+     `name`/`description`, dominant language/file types, or top-level
+     folder/file names (e.g. a TypeScript prompting-techniques project
+     duplicate-named `Prompt_Engineering` became
+     `Prompt-Engineering-Examples` here). Re-check the new candidate for
+     a duplicate too, and repeat until one is free.
+   - Visibility defaults to **public** per this project's convention; ask
+     only if the user's request implies otherwise.
 
 4. **Stage and commit everything outstanding**
    ```bash
@@ -105,9 +133,10 @@ secrets.
    - Modified/added tracked files and new untracked files that look like
      project files (source, config, docs) → stage these.
    - Build/dependency output (`node_modules/`, `dist/`, `build/`,
-     `target/`), OS/IDE noise (`.DS_Store`), and anything already flagged
-     as a secret in Step 0 → leave these out unless the user says
-     otherwise.
+     `target/`), OS/IDE noise (`.DS_Store`) → leave these out.
+   - `.env`/`.env.*` → always excluded per Step 0, no exceptions. Other
+     secret-looking files flagged in Step 0 → leave out unless the user
+     said otherwise there.
    ```bash
    git add <the files identified above>
    git diff --cached --stat        # confirm only the intended files are staged
