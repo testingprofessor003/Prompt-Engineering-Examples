@@ -1,2 +1,6 @@
 .env
 node_modules/
+reports/
+test-results/
+.playwright-mcp/
+dashboard/web/dist/

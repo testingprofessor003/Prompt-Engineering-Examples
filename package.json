@@ -4,7 +4,28 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "cucumber-js",
+    "test:smoke": "cucumber-js --tags @smoke",
+    "test:dry-run:all": "cucumber-js --profile full --dry-run",
+    "report:html": "tsx src/core/reporting/generateReport.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dashboard": "concurrently -n server,web -c blue,green \"npm:dashboard:server\" \"npm:dashboard:web\"",
+    "dashboard:server": "npm --prefix dashboard/server run dev",
+    "dashboard:web": "npm --prefix dashboard/web run dev"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "@cucumber/cucumber": "^13.3.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "multiple-cucumber-html-reporter": "^4.7.1",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "fsevents@2.3.3": true
+  }
 }
