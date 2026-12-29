@@ -33,7 +33,7 @@ npm run typecheck        # tsc --noEmit across src/ — safe to run anytime
 npm test                  # runs the "default" profile: 01-live-scores-navigation.feature only
 npm run test:smoke        # same feature, @smoke-tagged scenarios only
 npm run test:dry-run:all  # binds every feature under specs/features/, --dry-run, lists undefined steps
-npm run report:html       # reads reports/json/cucumber-report.json -> reports/html/index.html
+npm run report:html       # re-renders reports/latest/index.html from reports/latest/report.json
 ```
 
 Single scenario/feature (cucumber-js args pass through directly):
@@ -53,6 +53,10 @@ npm --prefix dashboard/server run typecheck
 npm --prefix dashboard/web run build     # tsc -b && vite build
 npm --prefix dashboard/web run lint      # oxlint
 ```
+
+The dashboard's per-run report is a React page (`dashboard/web/src/components/ReportPage.tsx`) served at
+`/runs/<id>/report/index.html` on the Vite port (see the `bypass` in `vite.config.ts`). UI changes can be
+made and audited with the `ui-audit` skill (`ui-implementer` on Sonnet, `ui-auditor` on Opus).
 
 Per rule 1 above, `npm test`, any `cucumber-js` invocation, and triggering a run from the
 dashboard UI all require asking first.
@@ -75,21 +79,20 @@ does not reimplement test execution.
   `BrowserManager`, plus `remember`/`recall` on a `Map` for passing values between steps (e.g. a
   match ID captured in one step, asserted against a URL pattern in a later one).
 - `src/support/hooks.ts` — wires `BrowserManager.launchShared`/`closeShared` to
-  `BeforeAll`/`AfterAll`, and per-scenario context open/close to `Before`/`After`; attaches a
-  screenshot on failure.
+  `BeforeAll`/`AfterAll`, and per-scenario context open/close to `Before`/`After`.
 - `src/pages/LiveScoresPage.ts` — the one page object so far, for `/cricket-match/live-scores`
   and its `/recent-matches`, `/upcoming-matches` siblings. Notably disambiguates two `<nav>`
   landmarks that both contain a link named "Teams".
 - `src/steps/*.steps.ts` — one file per feature area (navigation, tabs, filters, cards, detail,
   edge-cases, responsive). Only `navigation.steps.ts` backs a feature that's fully wired; the
   others exist alongside Gherkin that is largely still undefined (see below).
-- `src/core/reporting/` — `logger`, failure-screenshot attachment, and `generateReport.ts`
-  (`npm run report:html`) which wraps `multiple-cucumber-html-reporter` (ESM-only, loaded via
-  dynamic `import()` since the rest of the framework is CommonJS).
+- `src/core/reporting/` — the project's own report (no Cucumber default formatters): `recorder.ts` records
+  Playwright API calls per step through a private client instrumentation hook, and `writeReport.ts` writes
+  `report.json` + `index.html` into `REPORT_DIR` (default `reports/latest`). `src/support/reportHooks.ts`
+  collects steps and screenshots (`CAPTURE_SCREENSHOTS`; failed steps always).
 - `cucumber.cjs` defines three profiles: `default` (navigation feature only — what `npm test`
   runs), `full` (every feature file, for `--dry-run` visibility), and `ui` (used by the
-  dashboard server, JSON report path taken from `CUCUMBER_JSON_OUTPUT` so concurrent/history
-  runs don't collide).
+  dashboard server, report folder taken from `REPORT_DIR` so history runs don't collide).
 - `specs/features/*.feature` — 7 files, ~52 scenarios. **Only `01-live-scores-navigation.feature`
   has real step definitions.** The rest are real Gherkin (not prose) but mostly unautomated —
   run `npm run test:dry-run:all` for the current undefined-step count before assuming coverage.
@@ -102,12 +105,12 @@ does not reimplement test execution.
   each scenario `automated` iff every non-hidden step has a bound `match`. `runner.ts`
   (`RunManager`) spawns `cucumber-js` as a detached child process per run (profile `ui`), streams
   its stdout/stderr line-by-line into a per-run log file and an `EventEmitter`, and on exit
-  parses the run's JSON report into a pass/fail summary. `index.ts` is the REST+SSE API:
+  parses the run's `report/report.json` into a pass/fail summary. `index.ts` is the REST+SSE API:
   `GET /api/catalog`, `GET/POST /api/runs`, `GET /api/runs/:id/stream` (Server-Sent Events for
   live log tail + completion). Only one run may be active at a time (`RunManager.isBusy()`).
 - `dashboard/web/` (React 19 + Vite + TypeScript, port via Vite dev server) — `App.tsx` composes
   `CatalogPanel` (scenario tree/selection), `RunControls` (browser/headless options, start/stop),
-  `ConsolePanel` (live log stream), `HistoryPanel` (past runs). `api.ts` talks to the server's
+  `ConsolePanel` (live log stream), and `HistoryPanel` (past runs, on its own History tab). `api.ts` talks to the server's
   REST/SSE endpoints. Per rule 3 above, UI/UX work stays confined to this directory.
 - Both are plain npm projects with their own `node_modules`/`package.json`, not npm workspaces.
 

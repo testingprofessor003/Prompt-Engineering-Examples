@@ -11,7 +11,7 @@ Feature: Live Scores - Match Detail Navigation (E2E)
 
   @e2e @smoke
   Scenario: TC22 - Clicking a match card opens the matching commentary page
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     When I record the first card's match ID, team names, score and status
     And I click that card
     Then the URL should be "/live-cricket-scores/{matchId}/{slug}" with the same match ID
@@ -25,7 +25,7 @@ Feature: Live Scores - Match Detail Navigation (E2E)
 
   @e2e
   Scenario Outline: TC23 - Card action links open the correct pages
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores/recent-matches"
+    Given I am on the "Recent" tab, reached from the home page
     And I record the first card's match ID
     When I click the "<link text>" action link on that card
     Then the URL should be "<expected url pattern>"
@@ -40,7 +40,7 @@ Feature: Live Scores - Match Detail Navigation (E2E)
 
   @e2e
   Scenario: TC23b - Scorecard action link shows the batting tables
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores/recent-matches"
+    Given I am on the "Recent" tab, reached from the home page
     And I record the first card's match ID
     When I click the "Scorecard" action link on that card
     Then the H1 should end with "- Scorecard"
@@ -48,7 +48,7 @@ Feature: Live Scores - Match Detail Navigation (E2E)
 
   @e2e
   Scenario: TC23c - Live Score action link returns to the commentary page
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores/recent-matches"
+    Given I am on the "Recent" tab, reached from the home page
     And I record the first card's match ID
     When I click the "Live Score" action link on that card
     Then the H1 should end with "- Commentary"
@@ -72,7 +72,7 @@ Feature: Live Scores - Match Detail Navigation (E2E)
 
   @e2e
   Scenario: TC25 - In-progress match detail shows live context
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     And there is at least one card in the in-progress partition
     When I click that card
     Then the detail page should open
@@ -84,7 +84,7 @@ Feature: Live Scores - Match Detail Navigation (E2E)
 
   @e2e
   Scenario: TC26 - Series header link opens the series matches page
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     When I click the first series header
     Then the URL should match "/cricket-series/{id}/{slug}/matches"
     And at least one match link on that series page should share a match ID with a card under that header on Live Scores

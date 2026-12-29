@@ -8,7 +8,7 @@ Feature: Live Scores - Match State Tabs (Live / Recent / Upcoming)
 
   Background:
     Given I am a guest user with a fresh browser session
-    And I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    And I am on the Live Scores page, reached from the home page
 
   @happy
   Scenario: TC06 - Switch to the Recent tab

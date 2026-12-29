@@ -162,6 +162,16 @@ export function RunControls({
           />
           Record trace
         </label>
+
+        <label className="checkbox-inline" title="After every step. Failed steps are always captured.">
+          <input
+            type="checkbox"
+            checked={options.captureScreenshots ?? false}
+            disabled={isRunning}
+            onChange={(e) => onOptionsChange({ ...options, captureScreenshots: e.target.checked })}
+          />
+          Capture screenshots
+        </label>
       </div>
 
       {errorMessage && <p className="error">{errorMessage}</p>}

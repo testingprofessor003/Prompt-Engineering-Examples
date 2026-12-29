@@ -8,7 +8,7 @@ import { SchedulerPanel } from './components/SchedulerPanel'
 import type { Catalog, RunMeta, RunOptions } from './types'
 
 function App() {
-  const [activeTab, setActiveTab] = useState<'run' | 'scheduler'>('run')
+  const [activeTab, setActiveTab] = useState<'run' | 'history' | 'scheduler'>('run')
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState<string | null>(null)
@@ -16,7 +16,9 @@ function App() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [options, setOptions] = useState<RunOptions>({ browser: 'chromium', headless: false })
 
-  const [runs, setRuns] = useState<RunMeta[]>([])
+  // null until the first successful load, so that "no runs" is never guessed.
+  const [runs, setRuns] = useState<RunMeta[] | null>(null)
+  const [runsFailed, setRunsFailed] = useState(false)
   const [viewingId, setViewingId] = useState<string | null>(null)
   const [viewingMeta, setViewingMeta] = useState<RunMeta | null>(null)
   const [viewingLog, setViewingLog] = useState<string[]>([])
@@ -24,6 +26,7 @@ function App() {
   const [runError, setRunError] = useState<string | null>(null)
 
   const stopStreamRef = useRef<() => void>(() => undefined)
+  const reportRef = useRef<HTMLDivElement>(null)
   const scenarioIndex = useRef(new Map<string, { uri: string; line: number }>())
 
   const loadCatalog = useCallback(() => {
@@ -45,7 +48,10 @@ function App() {
   }, [])
 
   const loadRuns = useCallback(() => {
-    fetchRuns().then(({ runs: list }) => setRuns(list))
+    setRunsFailed(false)
+    fetchRuns()
+      .then(({ runs: list }) => setRuns(list))
+      .catch(() => setRunsFailed(true))
   }, [])
 
   const watchRun = useCallback((id: string) => {
@@ -66,9 +72,11 @@ function App() {
   useEffect(() => {
     loadCatalog()
     loadRuns()
-    fetchRuns().then(({ activeRunId }) => {
-      if (activeRunId) watchRun(activeRunId)
-    })
+    fetchRuns()
+      .then(({ activeRunId }) => {
+        if (activeRunId) watchRun(activeRunId)
+      })
+      .catch(() => undefined) // loadRuns reports the failure
     return () => stopStreamRef.current()
   }, [loadCatalog, loadRuns, watchRun])
 
@@ -104,6 +112,7 @@ function App() {
       const meta = await startRun(selection, options)
       setViewingMeta(meta)
       watchRun(meta.id)
+      loadRuns()
     } catch (err) {
       setRunError((err as Error).message)
     }
@@ -118,14 +127,22 @@ function App() {
     }
   }
 
-  // With scenarios selected, only show history for runs that included at least one of
-  // them; with nothing selected, fall back to the full (cumulative) run history.
-  const visibleRuns =
-    selected.size === 0
-      ? runs
-      : runs.filter((run) => run.selection.some((item) => selected.has(`${item.uri}:${item.line}`)))
+  const openHistory = () => {
+    setActiveTab('history')
+    loadRuns()
+  }
 
   const handleSelectHistory = (id: string) => {
+    // On narrow screens the report sits below the list, out of view.
+    if (window.matchMedia('(max-width: 900px)').matches) reportRef.current?.scrollIntoView()
+
+    // A run still in progress is followed live rather than shown as a frozen snapshot.
+    const running = runs?.find((run) => run.id === id && run.status === 'running')
+    if (running) {
+      setViewingMeta(running)
+      watchRun(id)
+      return
+    }
     stopStreamRef.current()
     setIsLive(false)
     setViewingId(id)
@@ -133,6 +150,11 @@ function App() {
       setViewingMeta(meta)
       setViewingLog(log.split('\n').filter((line) => line.length > 0))
     })
+  }
+
+  const backToHistory = () => {
+    const target = document.querySelector('.history-run.active') ?? document.querySelector('.history-panel')
+    target?.scrollIntoView({ block: 'center' })
   }
 
   return (
@@ -149,6 +171,13 @@ function App() {
           </button>
           <button
             type="button"
+            className={`tab-button ${activeTab === 'history' ? 'active' : ''}`}
+            onClick={openHistory}
+          >
+            History
+          </button>
+          <button
+            type="button"
             className={`tab-button ${activeTab === 'scheduler' ? 'active' : ''}`}
             onClick={() => setActiveTab('scheduler')}
           >
@@ -160,7 +189,7 @@ function App() {
         </button>
       </header>
 
-      {activeTab === 'run' ? (
+      {activeTab === 'run' && (
         <main className="app-main">
           <CatalogPanel
             catalog={catalog}
@@ -183,10 +212,36 @@ function App() {
               errorMessage={runError}
             />
             <ConsolePanel meta={viewingMeta} log={viewingLog} isLive={isLive} />
-            <HistoryPanel runs={visibleRuns} viewingId={viewingId} onSelect={handleSelectHistory} />
           </div>
         </main>
-      ) : (
+      )}
+
+      {activeTab === 'history' && (
+        <main className="app-main history-view">
+          <HistoryPanel
+            runs={runs}
+            loadFailed={runsFailed}
+            onRetry={loadRuns}
+            selected={selected}
+            catalog={catalog}
+            viewingId={viewingId}
+            onSelect={handleSelectHistory}
+          />
+          <div className="main-right" ref={reportRef}>
+            <button type="button" className="link-button history-back" onClick={backToHistory}>
+              ← Back to history
+            </button>
+            <ConsolePanel
+              meta={viewingMeta}
+              log={viewingLog}
+              isLive={isLive}
+              emptyMessage="Pick a run from the history to see its report."
+            />
+          </div>
+        </main>
+      )}
+
+      {activeTab === 'scheduler' && (
         <main>
           <SchedulerPanel catalog={catalog} catalogLoading={catalogLoading} catalogError={catalogError} />
         </main>

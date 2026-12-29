@@ -1,4 +1,4 @@
-import type { Catalog, RunMeta, RunOptions, RunSelectionItem, Schedule, ScheduleRecurrence } from './types'
+import type { Catalog, RunMeta, RunOptions, RunSelectionItem, Schedule, ScheduleRecurrence, TestReport } from './types'
 
 async function asJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -18,6 +18,10 @@ export function fetchRuns(): Promise<{ runs: RunMeta[]; activeRunId: string | nu
 
 export function fetchRun(id: string): Promise<{ meta: RunMeta; log: string }> {
   return fetch(`/api/runs/${id}`).then((res) => asJson(res))
+}
+
+export function fetchReport(id: string): Promise<TestReport> {
+  return fetch(`/runs/${id}/report/report.json`).then((res) => asJson<TestReport>(res))
 }
 
 export function startRun(selection: RunSelectionItem[], options: RunOptions): Promise<RunMeta> {

@@ -7,18 +7,9 @@ import path from 'node:path';
 import { CUCUMBER_BIN, REPO_ROOT, RUNS_DIR } from './paths';
 import type { RunArtifacts, RunMeta, RunOptions, RunSelectionItem, ScenarioResult } from './types';
 
-interface ReportStep {
-  hidden?: boolean;
-  result?: { status?: string };
-}
-interface ReportElement {
-  line: number;
-  name: string;
-  steps?: ReportStep[];
-}
-interface ReportFeature {
-  uri: string;
-  elements?: ReportElement[];
+/** The parts of the framework's report.json (src/core/reporting/types.ts) used here. */
+interface Report {
+  scenarios: ScenarioResult[];
 }
 
 interface ActiveRun {
@@ -37,67 +28,28 @@ async function writeMeta(runDir: string, meta: RunMeta): Promise<void> {
   await fs.writeFile(metaPath(runDir), JSON.stringify(meta, null, 2), 'utf8');
 }
 
-function worstStatus(statuses: string[]): ScenarioResult['status'] {
-  if (statuses.length === 0) return 'unknown';
-  if (statuses.includes('failed') || statuses.includes('ambiguous')) return 'failed';
-  if (statuses.includes('undefined') || statuses.includes('pending')) return 'undefined';
-  if (statuses.every((status) => status === 'passed')) return 'passed';
-  if (statuses.includes('skipped')) return 'skipped';
-  return 'unknown';
+function reportFile(runDir: string, name: string): string {
+  return path.join(runDir, 'report', name);
 }
 
 async function summarizeReport(
   jsonPath: string,
 ): Promise<{ summary: NonNullable<RunMeta['summary']>; scenarioResults: ScenarioResult[] }> {
-  const raw = await fs.readFile(jsonPath, 'utf8');
-  const features = JSON.parse(raw) as ReportFeature[];
+  const report = JSON.parse(await fs.readFile(jsonPath, 'utf8')) as Report;
+  const scenarioResults = report.scenarios.map(({ uri, line, name, status }) => ({ uri, line, name, status }));
+  const count = (status: ScenarioResult['status']): number =>
+    scenarioResults.filter((s) => s.status === status).length;
 
-  const scenarioResults: ScenarioResult[] = [];
-  for (const feature of features) {
-    for (const element of feature.elements ?? []) {
-      // Include hook steps here (unlike the catalog's "automated" check): a
-      // failing Before/After hook means the scenario genuinely failed, even
-      // though its own Gherkin steps never got the chance to run.
-      const statuses = (element.steps ?? []).map((step) => step.result?.status ?? 'unknown');
-      scenarioResults.push({
-        uri: feature.uri,
-        line: element.line,
-        name: element.name,
-        status: worstStatus(statuses),
-      });
-    }
-  }
-
-  const summary = {
-    total: scenarioResults.length,
-    passed: scenarioResults.filter((s) => s.status === 'passed').length,
-    failed: scenarioResults.filter((s) => s.status === 'failed').length,
-    skipped: scenarioResults.filter((s) => s.status === 'skipped').length,
-    undefined: scenarioResults.filter((s) => s.status === 'undefined').length,
+  return {
+    summary: {
+      total: scenarioResults.length,
+      passed: count('passed'),
+      failed: count('failed'),
+      skipped: count('skipped'),
+      undefined: count('undefined'),
+    },
+    scenarioResults,
   };
-
-  return { summary, scenarioResults };
-}
-
-/**
- * Generates this run's own HTML report, reading only its own JSON report directory (not the run's
- * whole folder, which also holds meta.json — a non-Cucumber file the reporter can't parse).
- */
-async function generateRunReport(jsonDir: string, reportPath: string, runId: string): Promise<boolean> {
-  try {
-    const { generate } = await import('multiple-cucumber-html-reporter');
-    await generate({
-      jsonDir,
-      reportPath,
-      openReportInBrowser: false,
-      customData: { projectName: 'Cricbuzz Live Scores E2E', environment: `Dashboard run ${runId}` },
-    });
-    return true;
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error(`Failed to generate HTML report for run ${runId}:`, error);
-    return false;
-  }
 }
 
 async function listArtifacts(runDir: string): Promise<RunArtifacts | undefined> {
@@ -109,8 +61,12 @@ async function listArtifacts(runDir: string): Promise<RunArtifacts | undefined> 
       return [];
     }
   };
-  const [videos, traces] = await Promise.all([listDir('videos', '.webm'), listDir('traces', '.zip')]);
-  return videos.length > 0 || traces.length > 0 ? { videos, traces } : undefined;
+  const [videos, traces, screenshots] = await Promise.all([
+    listDir('videos', '.webm'),
+    listDir('traces', '.zip'),
+    listDir('screenshots', '.png'),
+  ]);
+  return videos.length + traces.length + screenshots.length > 0 ? { videos, traces, screenshots } : undefined;
 }
 
 export class RunManager {
@@ -170,13 +126,8 @@ export class RunManager {
 
     const id = `${new Date().toISOString().replace(/[:.]/g, '-')}-${randomUUID().slice(0, 8)}`;
     const runDir = path.join(RUNS_DIR, id);
-    // Cucumber's JSON report lives in its own subfolder (not runDir directly), since the HTML
-    // reporter below reads every *.json file in the directory it's pointed at — and would choke
-    // on runDir's meta.json otherwise.
-    const jsonDir = path.join(runDir, 'json');
-    await fs.mkdir(jsonDir, { recursive: true });
+    await fs.mkdir(runDir, { recursive: true });
 
-    const jsonReportPath = path.join(jsonDir, 'cucumber-report.json');
     const logPath = path.join(runDir, 'output.log');
 
     const meta: RunMeta = {
@@ -193,7 +144,8 @@ export class RunManager {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       FORCE_COLOR: '0',
-      CUCUMBER_JSON_OUTPUT: jsonReportPath,
+      REPORT_DIR: path.join(runDir, 'report'),
+      ARTIFACTS_DIR: path.join(runDir, 'artifacts'),
     };
     if (options.browser) env.BROWSER = options.browser;
     if (typeof options.headless === 'boolean') env.HEADLESS = String(options.headless);
@@ -216,8 +168,8 @@ export class RunManager {
     }
     if (typeof options.recordVideo === 'boolean') env.RECORD_VIDEO = String(options.recordVideo);
     if (typeof options.recordTrace === 'boolean') env.RECORD_TRACE = String(options.recordTrace);
-    if (options.recordVideo || options.recordTrace) {
-      env.ARTIFACTS_DIR = path.join(runDir, 'artifacts');
+    if (typeof options.captureScreenshots === 'boolean') {
+      env.CAPTURE_SCREENSHOTS = String(options.captureScreenshots);
     }
 
     const child = spawn(CUCUMBER_BIN, args, {
@@ -259,14 +211,14 @@ export class RunManager {
         };
 
         try {
-          const { summary, scenarioResults } = await summarizeReport(jsonReportPath);
+          const { summary, scenarioResults } = await summarizeReport(reportFile(runDir, 'report.json'));
           finished.summary = summary;
           finished.scenarioResults = scenarioResults;
         } catch {
-          // no report (e.g. the process was killed before cucumber wrote one)
+          // no report (e.g. the process was killed before any scenario finished)
         }
 
-        finished.reportAvailable = await generateRunReport(jsonDir, path.join(runDir, 'html'), id);
+        finished.reportAvailable = fssync.existsSync(reportFile(runDir, 'index.html'));
         finished.artifacts = await listArtifacts(runDir);
 
         await writeMeta(runDir, finished);
@@ -286,7 +238,10 @@ export async function listRuns(): Promise<RunMeta[]> {
     ids.map(async (id) => {
       try {
         const raw = await fs.readFile(metaPath(path.join(RUNS_DIR, id)), 'utf8');
-        return JSON.parse(raw) as RunMeta;
+        const meta = JSON.parse(raw) as RunMeta;
+        // Older runs only have Cucumber's default HTML report, which is no longer offered.
+        meta.reportAvailable = fssync.existsSync(reportFile(path.join(RUNS_DIR, id), 'index.html'));
+        return meta;
       } catch {
         return null;
       }
@@ -304,7 +259,9 @@ export async function getRun(id: string): Promise<{ meta: RunMeta; log: string }
       fs.readFile(metaPath(runDir), 'utf8'),
       fs.readFile(path.join(runDir, 'output.log'), 'utf8').catch(() => ''),
     ]);
-    return { meta: JSON.parse(metaRaw) as RunMeta, log };
+    const meta = JSON.parse(metaRaw) as RunMeta;
+    meta.reportAvailable = fssync.existsSync(reportFile(runDir, 'index.html'));
+    return { meta, log };
   } catch {
     return null;
   }

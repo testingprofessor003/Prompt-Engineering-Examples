@@ -12,7 +12,7 @@ Feature: Live Scores - Responsive and UI
   @regression
   Scenario: TC33 - Mobile viewport layout (390x844)
     Given I set the viewport to 390x844
-    When I open "https://www.cricbuzz.com/cricket-match/live-scores"
+    When I open the Live Scores page from the home page
     Then the page should load
     And the document scroll width should be 390 pixels or less, with no horizontal scroll
     And the "H1" heading and the "Live", "Recent" and "Upcoming" tabs should be visible
@@ -21,7 +21,7 @@ Feature: Live Scores - Responsive and UI
 
   @regression
   Scenario: TC34 - Right rail Featured Videos and Latest News links
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores" at desktop viewport
+    Given I am on the Live Scores page, reached from the home page at desktop viewport
     Then the headings "FEATURED VIDEOS" and "LATEST NEWS" should be visible
     When I click "More Videos"
     Then the URL should be "/cricket-videos"
@@ -31,7 +31,7 @@ Feature: Live Scores - Responsive and UI
 
   @regression
   Scenario: TC35 - Images and accessibility basics on match cards
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     When I inspect every team flag image and interactive element
     Then every flag image should have a non-empty alt attribute and a natural width greater than 0
     When I press Tab repeatedly from the top of the page

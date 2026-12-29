@@ -1,3 +1,4 @@
 export { logger } from './logger';
-export { attachScreenshot, attachPageUrl } from './attachments';
-export type { Attachable } from './attachments';
+export { addActivity, blameFailure, installRecorder, startRecording, stepMadeCalls, stopRecording, stripAnsi, watchPage } from './recorder';
+export { writeReport } from './writeReport';
+export type { Activity, ReportStatus, ScenarioReport, StepReport, TestReport } from './types';

@@ -5,7 +5,7 @@
 //   'I am a guest user with a fresh browser session' (tabs.steps.ts), 'I am on {string}' (navigation.steps.ts)
 import { Given, Then, When } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
-import { ElementActions, NavigationActions } from '../core/playwright';
+import { ElementActions, config } from '../core/playwright';
 import { LiveScoresPage } from '../pages/LiveScoresPage';
 import {
   type MatchCardDetail,
@@ -14,6 +14,7 @@ import {
   readVisibleMatchCardsNonEmpty,
   urlPatternToRegex,
 } from '../support/cardReader';
+import { clickThrough, openLiveScoresFromHome } from '../support/fromHome';
 import type { CustomWorld } from '../support/world';
 
 async function bodyText(this_: CustomWorld): Promise<string> {
@@ -122,7 +123,9 @@ When('I click the {string} action link on that card', async function (this: Cust
   const card = this.recall<MatchCardDetail>('card');
   const action = card.actions.find((a) => a.label === label);
   expect(action, `action "${label}" on card "${card.text}"`).toBeDefined();
-  this.lastResponse = await NavigationActions.goto(this.page, action!.href);
+  // The header ticker can hold the same href, so match the link by its label too.
+  const link = this.page.locator(`a[href="${action!.href}"]`).filter({ hasText: label, visible: true }).first();
+  await clickThrough(this, link, new URL(action!.href, config.baseUrl).pathname);
 });
 
 Then('the page should load without error', async function (this: CustomWorld) {
@@ -181,10 +184,11 @@ const TAB_NAMES = [
 ] as const;
 
 Given('I opened the first match card from the Live Scores page', async function (this: CustomWorld) {
-  await NavigationActions.goto(this.page, '/cricket-match/live-scores');
+  await openLiveScoresFromHome(this);
   const [card] = await readVisibleMatchCardsNonEmpty(this.page);
   this.remember('matchId', card.matchId);
-  await NavigationActions.goto(this.page, card.href);
+  const link = this.page.locator(`a[href="${card.href}"]`).filter({ hasText: card.description, visible: true }).first();
+  await clickThrough(this, link, new URL(card.href, config.baseUrl).pathname);
 });
 
 When('I inspect the detail tab bar', async function (this: CustomWorld) {

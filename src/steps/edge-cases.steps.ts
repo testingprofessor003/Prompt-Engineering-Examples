@@ -7,13 +7,14 @@
 //   (responsive.steps.ts), 'I navigate to {string}' (tabs.steps.ts)
 import { Given, Then, When } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
-import { ElementActions, NavigationActions } from '../core/playwright';
+import { ElementActions } from '../core/playwright';
 import { LiveScoresPage } from '../pages/LiveScoresPage';
 import {
   type MatchCardDetail,
   readVisibleMatchCards,
   readVisibleMatchCardsNonEmpty,
 } from '../support/cardReader';
+import { openTab } from '../support/fromHome';
 import type { CustomWorld } from '../support/world';
 
 function innings(score: string): string {
@@ -63,7 +64,7 @@ Then(
     let cards = await readVisibleMatchCards(this.page);
     let match = cards.find((c) => c.matchId === card.matchId);
     if (!match) {
-      await NavigationActions.goto(this.page, '/cricket-match/live-scores/recent-matches');
+      await openTab(this, 'Recent');
       cards = await readVisibleMatchCards(this.page);
       match = cards.find((c) => c.matchId === card.matchId);
     }
@@ -233,11 +234,9 @@ Given('the header ticker shows {string}', async function (this: CustomWorld, _la
 
 When('I open the {string} dropdown and click {string}', async function (this: CustomWorld, _trigger: string, option: string) {
   const liveScoresPage = new LiveScoresPage(this.page);
-  const button = liveScoresPage.headerTickerFilterButton(option as 'All' | 'Live Now' | 'Today');
-  if (!(await button.isVisible())) {
-    await liveScoresPage.headerTickerFilterTrigger.click();
-  }
-  await button.click();
+  // Always open the menu first: the closed menu's buttons still count as "visible" to Playwright.
+  await liveScoresPage.headerTickerFilterTrigger.click();
+  await liveScoresPage.headerTickerFilterButton(option as 'All' | 'Live Now' | 'Today').click();
 });
 
 Then('the list should show only in-progress matches, or an empty state', async function (this: CustomWorld) {

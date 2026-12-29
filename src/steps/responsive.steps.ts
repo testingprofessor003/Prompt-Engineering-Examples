@@ -13,6 +13,7 @@ import { expect } from '@playwright/test';
 import { ElementActions, NavigationActions } from '../core/playwright';
 import { ACTIVE_CLASS, chipLocator, clickChipReliably } from './filters.steps';
 import { readVisibleMatchCardsNonEmpty } from '../support/cardReader';
+import { openLiveScoresFromHome } from '../support/fromHome';
 import type { CustomWorld } from '../support/world';
 
 const DESKTOP_VIEWPORT = { width: 1280, height: 800 };
@@ -23,8 +24,8 @@ Given('I set the viewport to 390x844', async function (this: CustomWorld) {
   await this.page.setViewportSize({ width: 390, height: 844 });
 });
 
-When('I open {string}', async function (this: CustomWorld, url: string) {
-  this.lastResponse = await NavigationActions.goto(this.page, url);
+When('I open the Live Scores page from the home page', async function (this: CustomWorld) {
+  await openLiveScoresFromHome(this);
 });
 
 Then('the page should load', async function (this: CustomWorld) {
@@ -69,9 +70,9 @@ Then(
 
 // ---------- TC34 ----------
 
-Given('I am on {string} at desktop viewport', async function (this: CustomWorld, url: string) {
+Given('I am on the Live Scores page, reached from the home page at desktop viewport', async function (this: CustomWorld) {
   await this.page.setViewportSize(DESKTOP_VIEWPORT);
-  this.lastResponse = await NavigationActions.goto(this.page, url);
+  await openLiveScoresFromHome(this);
 });
 
 Then('the headings {string} and {string} should be visible', async function (this: CustomWorld, a: string, b: string) {

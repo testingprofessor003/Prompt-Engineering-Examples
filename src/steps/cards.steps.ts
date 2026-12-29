@@ -6,7 +6,6 @@
 //   'the text {string} should be visible' (filters.steps.ts)
 import { Given, Then, When } from '@cucumber/cucumber';
 import { expect } from '@playwright/test';
-import { NavigationActions } from '../core/playwright';
 import {
   type MatchCardDetail,
   readSeriesGroups,
@@ -14,6 +13,7 @@ import {
   resolveMaybeRelative,
   urlPatternToRegex,
 } from '../support/cardReader';
+import { openLiveScoresFromHome, openTab, type LiveScoresTab } from '../support/fromHome';
 import type { CustomWorld } from '../support/world';
 
 /** A single innings score, e.g. "168-8 (20)", "168-8 d (65.4)", "214 (45)" (all out, no wicket count). */
@@ -203,10 +203,9 @@ Then('the overs decimal part should be between {int} and {int}', async function 
 // ---------- TC20 ----------
 
 Given('I am on the {string} tab and then the {string} tab', async function (this: CustomWorld, first: string, second: string) {
-  const TAB_PATH: Record<string, string> = { Live: '', Recent: '/recent-matches', Upcoming: '/upcoming-matches' };
-  await NavigationActions.goto(this.page, `/cricket-match/live-scores${TAB_PATH[first] ?? ''}`);
+  await openLiveScoresFromHome(this, first as LiveScoresTab);
   const firstCards = await readVisibleMatchCardsNonEmpty(this.page);
-  await NavigationActions.goto(this.page, `/cricket-match/live-scores${TAB_PATH[second] ?? ''}`);
+  await openTab(this, second as LiveScoresTab);
   const secondCards = await readVisibleMatchCardsNonEmpty(this.page);
   this.remember('combinedTabCards', [...firstCards, ...secondCards]);
 });

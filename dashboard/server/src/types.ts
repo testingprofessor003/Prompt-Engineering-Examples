@@ -40,6 +40,8 @@ export interface RunOptions {
   recordVideo?: boolean;
   /** Record a Playwright trace per scenario. */
   recordTrace?: boolean;
+  /** Screenshot after every step. Failed steps are captured regardless. */
+  captureScreenshots?: boolean;
 }
 
 export type ScheduleFrequency = 'once' | 'daily' | 'weekly' | 'interval';
@@ -76,6 +78,7 @@ export interface Schedule {
 export interface RunArtifacts {
   videos: string[];
   traces: string[];
+  screenshots: string[];
 }
 
 export interface RunSelectionItem {
@@ -108,7 +111,7 @@ export interface RunMeta {
     undefined: number;
   };
   scenarioResults?: ScenarioResult[];
-  /** True once this run's own HTML report (reports/runs/:id/html/index.html) has been generated. */
+  /** True once this run's own HTML report (reports/runs/:id/report/index.html) has been generated. */
   reportAvailable?: boolean;
   artifacts?: RunArtifacts;
 }

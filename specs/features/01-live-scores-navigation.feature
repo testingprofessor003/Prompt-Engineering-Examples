@@ -42,7 +42,7 @@ Feature: Live Scores - Page Load and Navigation
 
   @regression
   Scenario Outline: TC04 - Sub-navigation links from Live Scores reach the correct pages
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     When I click the "<link text>" sub-navigation link
     Then the URL should contain "<expected url fragment>"
     When I press the browser Back button
@@ -58,7 +58,7 @@ Feature: Live Scores - Page Load and Navigation
 
   @regression
   Scenario: TC05 - Browser back/forward between Live, Recent and Upcoming tabs
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     When I click the "Recent" tab
     Then the URL should contain "/recent-matches"
     When I click the "Upcoming" tab

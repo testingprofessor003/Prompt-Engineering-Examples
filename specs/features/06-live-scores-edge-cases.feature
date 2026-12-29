@@ -11,7 +11,7 @@ Feature: Live Scores - Data Freshness, Edge Cases and Negative Paths
 
   @regression
   Scenario: TC27 - In-progress score does not regress after reload
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     And there is an in-progress match card
     When I record that card's runs, wickets and overs
     And I wait 60 seconds and reload the page
@@ -26,7 +26,7 @@ Feature: Live Scores - Data Freshness, Edge Cases and Negative Paths
   @edge
   Scenario: TC28 - Zero live matches state on the Live tab
     Given the Live Scores data source returns no matches
-    When I open "https://www.cricbuzz.com/cricket-match/live-scores"
+    When I open the Live Scores page from the home page
     Then the page should load without errors
     And the text "No Matches Available" should be visible
     And the "Recent" and "Upcoming" tabs and the sub-navigation should remain functional
@@ -34,7 +34,7 @@ Feature: Live Scores - Data Freshness, Edge Cases and Negative Paths
 
   @edge
   Scenario: TC29 - Long list scrolling on the Recent tab
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores/recent-matches"
+    Given I am on the "Recent" tab, reached from the home page
     And there are more than 50 match cards
     When I scroll to the bottom of the page step by step
     Then there should be no layout break, overlapping cards or blank gaps
@@ -71,7 +71,7 @@ Feature: Live Scores - Data Freshness, Edge Cases and Negative Paths
 
   @edge
   Scenario: TC32 - Header MATCHES dropdown filters (All / Live Now / Today)
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     And the header ticker shows "ALL"
     When I open the "ALL" dropdown and click "Live Now"
     Then the list should show only in-progress matches, or an empty state

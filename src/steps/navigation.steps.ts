@@ -3,6 +3,7 @@ import { expect } from '@playwright/test';
 import { ElementActions, NavigationActions } from '../core/playwright';
 import { LiveScoresPage } from '../pages/LiveScoresPage';
 import { resolveMaybeRelative, urlPatternToRegex } from '../support/cardReader';
+import { openLiveScoresFromHome, type LiveScoresTab } from '../support/fromHome';
 import type { CustomWorld } from '../support/world';
 
 const LIVE_SCORES_URL = 'https://www.cricbuzz.com/cricket-match/live-scores';
@@ -28,8 +29,12 @@ Given('I am a guest user with a fresh browser session and no cookies', async fun
   expect(cookies).toHaveLength(0);
 });
 
-Given('I am on {string}', async function (this: CustomWorld, url: string) {
-  this.lastResponse = await NavigationActions.goto(this.page, url);
+Given('I am on the Live Scores page, reached from the home page', async function (this: CustomWorld) {
+  await openLiveScoresFromHome(this);
+});
+
+Given('I am on the {string} tab, reached from the home page', async function (this: CustomWorld, tab: LiveScoresTab) {
+  await openLiveScoresFromHome(this, tab);
 });
 
 When('I open the Cricbuzz homepage {string}', async function (this: CustomWorld, url: string) {

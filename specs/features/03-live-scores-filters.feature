@@ -9,7 +9,7 @@ Feature: Live Scores - Category Filter Chips
 
   Background:
     Given I am a guest user with a fresh browser session
-    And I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    And I am on the Live Scores page, reached from the home page
 
   @happy
   Scenario: TC11 - Default chip is All and is visually active
@@ -55,7 +55,7 @@ Feature: Live Scores - Category Filter Chips
 
   @regression
   Scenario Outline: TC15 - Category filters work on the Recent and Upcoming tabs
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores/<tab path>"
+    Given I am on the "<tab>" tab, reached from the home page
     Then the "All" chip should be active by default
     When I click the "<category>" chip
     Then only "<category>" series headers should be shown, or "No Matches Available" should be shown
@@ -63,9 +63,9 @@ Feature: Live Scores - Category Filter Chips
     # Product Team Review: decide whether chip selection should persist across tab navigation
 
     Examples:
-      | tab path          | category      |
-      | recent-matches     | Domestic      |
-      | upcoming-matches   | International |
+      | tab               | category      |
+      | Recent            | Domestic      |
+      | Upcoming          | International |
 
   @edge
   Scenario: TC16 - Rapid repeated chip toggling keeps the list stable

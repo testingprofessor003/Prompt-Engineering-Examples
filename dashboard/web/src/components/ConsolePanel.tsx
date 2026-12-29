@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { RunMeta, RunOptions } from '../types'
+import { describeOptions } from '../describeOptions'
+import type { RunMeta } from '../types'
+import { Screenshot } from './Screenshot'
 import { StatusBadge } from './StatusBadge'
+import { StepReportView } from './StepReportView'
 
 interface ConsolePanelProps {
   meta: RunMeta | null
   log: string[]
   isLive: boolean
+  emptyMessage?: string
 }
 
 function formatElapsed(ms: number): string {
@@ -20,20 +24,6 @@ function classifyLine(line: string): string {
   if (/\bundefined\b|\bpending\b/i.test(line)) return 'log-undefined'
   if (/^\d+ (hooks?|scenarios?|steps?)/.test(line)) return 'log-summary'
   return ''
-}
-
-/** Short, human-readable tags describing the configuration a run used, e.g. "Chromium", "Headed". */
-function describeOptions(options: RunOptions): string[] {
-  const tags: string[] = []
-  tags.push(options.browser ? options.browser[0].toUpperCase() + options.browser.slice(1) : 'Chromium')
-  tags.push(options.headless ? 'Headless' : 'Headed')
-  if (options.maximized) tags.push('Maximized')
-  if (options.devtools) tags.push('DevTools')
-  if (options.slowMoMs) tags.push(`Slow-mo ${options.slowMoMs}ms`)
-  if (options.postRunWaitSeconds) tags.push(`+${options.postRunWaitSeconds}s wait`)
-  if (options.recordVideo) tags.push('Video')
-  if (options.recordTrace) tags.push('Trace')
-  return tags
 }
 
 /** Turns an artifact filename ("click-the-teams-link-1a2b3c4d.webm") into a readable label. */
@@ -62,7 +52,18 @@ function groupArtifacts(meta: RunMeta): ArtifactGroup[] {
   return Array.from(groups.values()).sort((a, b) => a.baseName.localeCompare(b.baseName))
 }
 
-export function ConsolePanel({ meta, log, isLive }: ConsolePanelProps) {
+/** Screenshot names end in their capture time ("<step>-<epoch ms>.png"). */
+function inCaptureOrder(files: string[]): string[] {
+  const takenAt = (file: string): number => Number(/-(\d+)\.png$/.exec(file)?.[1] ?? 0)
+  return [...files].sort((a, b) => takenAt(a) - takenAt(b))
+}
+
+export function ConsolePanel({
+  meta,
+  log,
+  isLive,
+  emptyMessage = 'Select scenarios on the left and click "Run selected" to start.',
+}: ConsolePanelProps) {
   const logRef = useRef<HTMLPreElement>(null)
   const [now, setNow] = useState(() => Date.now())
   const [logExpanded, setLogExpanded] = useState(true)
@@ -104,7 +105,7 @@ export function ConsolePanel({ meta, log, isLive }: ConsolePanelProps) {
         {meta && <StatusBadge status={meta.status} />}
       </div>
 
-      {!meta && <p className="muted">Select scenarios on the left and click "Run selected" to start.</p>}
+      {!meta && <p className="muted">{emptyMessage}</p>}
 
       {meta && (
         <>
@@ -167,25 +168,29 @@ export function ConsolePanel({ meta, log, isLive }: ConsolePanelProps) {
             </div>
           </div>
 
-          {meta.scenarioResults && (
-            <ul className="scenario-results">
-              {meta.scenarioResults.map((r) => (
-                <li key={`${r.uri}:${r.line}`} className={`scenario-results-row status-${r.status}`}>
-                  <StatusBadge status={r.status} />
-                  <span>{r.name}</span>
-                </li>
-              ))}
-            </ul>
+          {meta.finishedAt && meta.reportAvailable ? (
+            <StepReportView key={meta.id} runId={meta.id} />
+          ) : (
+            meta.scenarioResults && (
+              <ul className="scenario-results">
+                {meta.scenarioResults.map((r) => (
+                  <li key={`${r.uri}:${r.line}`} className={`scenario-results-row status-${r.status}`}>
+                    <StatusBadge status={r.status} />
+                    <span>{r.name}</span>
+                  </li>
+                ))}
+              </ul>
+            )
           )}
 
           {meta.finishedAt && meta.reportAvailable && (
             <a
               className="btn btn-report"
-              href={`/runs/${meta.id}/html/index.html`}
+              href={`/runs/${meta.id}/report/index.html`}
               target="_blank"
               rel="noreferrer"
             >
-              Open full HTML report ↗
+              Open report ↗
             </a>
           )}
 
@@ -216,6 +221,17 @@ export function ConsolePanel({ meta, log, isLive }: ConsolePanelProps) {
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {meta.finishedAt && (meta.artifacts?.screenshots?.length ?? 0) > 0 && (
+            <div className="artifact-section">
+              <h3>Screenshots ({meta.artifacts?.screenshots?.length})</h3>
+              <div className="screenshot-grid">
+                {inCaptureOrder(meta.artifacts?.screenshots ?? []).map((file) => (
+                  <Screenshot key={file} src={`/runs/${meta.id}/artifacts/screenshots/${file}`} alt={file} />
+                ))}
+              </div>
             </div>
           )}
 

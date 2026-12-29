@@ -11,6 +11,18 @@ interface CatalogPanelProps {
   onSetMany: (ids: string[], checked: boolean) => void
 }
 
+function splitName(name: string): { code: string | null; title: string } {
+  const match = /^(TC\d+)\s*[-–:]\s*(.+)$/i.exec(name)
+  return match ? { code: match[1], title: match[2] } : { code: null, title: name }
+}
+
+/** Outline examples share one name, so number them. Uses the unfiltered list to stay stable. */
+function exampleLabel(all: ScenarioEntry[], scenario: ScenarioEntry): string | null {
+  if (scenario.type !== 'Scenario Outline') return null
+  const siblings = all.filter((s) => s.type === scenario.type && s.name === scenario.name)
+  return `Example ${siblings.indexOf(scenario) + 1} of ${siblings.length} · line ${scenario.line}`
+}
+
 function FeatureCheckbox({
   scenarios,
   selected,
@@ -189,30 +201,44 @@ export function CatalogPanel({
                 <p className="error small">{feature.parseError.split('\n')[0]}</p>
               ) : (
                 <ul className="scenario-list">
-                  {scenarios.map((scenario) => (
-                    <li key={scenario.id} className="scenario-row">
-                      <label>
-                        <input
-                          type="checkbox"
-                          disabled={disabled}
-                          checked={selected.has(scenario.id)}
-                          onChange={() => onToggleScenario(scenario.id)}
-                        />
-                        <span className="scenario-name">{scenario.name}</span>
-                        {scenario.type === 'Scenario Outline' && (
-                          <span className="chip chip-outline">outline</span>
-                        )}
-                        <span className={`chip ${scenario.automated ? 'chip-automated' : 'chip-manual'}`}>
-                          {scenario.automated ? 'automated' : 'not automated'}
-                        </span>
-                        {scenario.tags.map((t) => (
-                          <span className="chip chip-tag" key={t}>
-                            {t}
+                  {scenarios.map((scenario) => {
+                    const { code, title } = splitName(scenario.name)
+                    const example = exampleLabel(feature.scenarios, scenario)
+                    return (
+                      <li key={scenario.id} className="scenario-row">
+                        <label>
+                          <input
+                            type="checkbox"
+                            disabled={disabled}
+                            checked={selected.has(scenario.id)}
+                            onChange={() => onToggleScenario(scenario.id)}
+                          />
+                          <span className="scenario-body">
+                            <span className="scenario-name">
+                              {code && <span className="scenario-code">{code}</span>}
+                              {title}
+                            </span>
+                            {example && <span className="scenario-example">{example}</span>}
+                            <span className="scenario-meta">
+                              <span
+                                className={`scenario-status ${scenario.automated ? 'is-automated' : 'is-manual'}`}
+                              >
+                                {scenario.automated ? 'Automated' : 'Not automated'}
+                              </span>
+                              {scenario.type === 'Scenario Outline' && (
+                                <span className="chip chip-outline">outline</span>
+                              )}
+                              {scenario.tags.map((t) => (
+                                <span className="chip chip-tag" key={t}>
+                                  {t}
+                                </span>
+                              ))}
+                            </span>
                           </span>
-                        ))}
-                      </label>
-                    </li>
-                  ))}
+                        </label>
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </div>

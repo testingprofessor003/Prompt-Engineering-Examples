@@ -6,13 +6,14 @@
  *   scenarios still need step definitions (run with --dry-run; see package.json's
  *   "test:dry-run:all" script). Most of these are NOT yet automated.
  * - "ui": used by the dashboard server (dashboard/server) to run a caller-chosen
- *   set of scenarios. The JSON report path is per-run, taken from
- *   CUCUMBER_JSON_OUTPUT, so concurrent/history runs don't overwrite each other.
+ *   set of scenarios. The report folder is per-run, taken from REPORT_DIR, so
+ *   history runs don't overwrite each other.
  */
 const common = {
   requireModule: ['tsx/cjs'],
   require: ['src/support/**/*.ts', 'src/steps/**/*.ts'],
-  format: ['progress-bar', 'summary', 'json:reports/json/cucumber-report.json'],
+  // Console output only: the report is this project's own (src/support/reportHooks.ts).
+  format: ['progress-bar', 'summary'],
   formatOptions: { snippetInterface: 'async-await' },
 };
 
@@ -32,6 +33,6 @@ module.exports = {
     formatOptions: common.formatOptions,
     // "progress" (not "progress-bar", which needs a TTY) so the dashboard gets
     // incremental output as steps run, instead of only a block at the end.
-    format: ['progress', 'summary', `json:${process.env.CUCUMBER_JSON_OUTPUT || 'reports/json/cucumber-report.json'}`],
+    format: ['progress', 'summary'],
   },
 };

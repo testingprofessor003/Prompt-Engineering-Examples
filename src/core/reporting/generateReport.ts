@@ -1,31 +1,16 @@
+/** Re-renders index.html from a report.json: `npm run report:html [-- <reportDir>]`. */
+import fs from 'node:fs';
 import path from 'node:path';
 import { logger } from './logger';
+import type { TestReport } from './types';
+import { writeHtml } from './writeReport';
 
-const jsonDir = path.resolve(process.cwd(), 'reports/json');
-const reportPath = path.resolve(process.cwd(), 'reports/html');
+const reportDir = path.resolve(process.argv[2] ?? 'reports/latest');
 
-async function main(): Promise<void> {
-  const { generate } = await import('multiple-cucumber-html-reporter');
-
-  generate({
-    jsonDir,
-    reportPath,
-    openReportInBrowser: false,
-    metadata: {
-      browser: { name: process.env.BROWSER ?? 'chromium', version: 'latest' },
-      device: 'Local test machine',
-      platform: { name: process.platform, version: process.version },
-    },
-    customData: {
-      projectName: 'Cricbuzz Live Scores E2E',
-      environment: process.env.BASE_URL ?? 'https://www.cricbuzz.com',
-    },
-  });
-
-  logger.info(`HTML report generated at ${reportPath}`);
-}
-
-main().catch((error) => {
+try {
+  const report = JSON.parse(fs.readFileSync(path.join(reportDir, 'report.json'), 'utf8')) as TestReport;
+  logger.info(`HTML report generated at ${writeHtml(reportDir, report)}`);
+} catch (error) {
   logger.error(`Failed to generate HTML report: ${(error as Error).message}`);
   process.exitCode = 1;
-});
+}

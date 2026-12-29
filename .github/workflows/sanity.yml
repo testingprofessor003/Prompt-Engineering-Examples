@@ -1,0 +1,157 @@
+name: Sanity
+
+# Runs ONLY the sanity set: `npm run test:smoke`, i.e. the @smoke scenarios of
+# 01-live-scores-navigation.feature (TC01, TC02). The full suite is never run here.
+#
+# Known limitation: Cricbuzz's WAF (Akamai) returns "Access Denied" to headless
+# Chromium, so the sanity job is expected to fail. See README.md, "Known blocker".
+
+# When the workflow runs: pushes to master, pull requests into master, every day at
+# 10 PM IST, or by hand from the Actions tab ("Run workflow").
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    # Cron is in UTC. IST is UTC+5:30, so 16:30 UTC = 10:00 PM IST.
+    # Fields: minute, hour, day of month, month, day of week.
+    - cron: '30 16 * * *'
+  workflow_dispatch:
+
+# The jobs only need to read the code, so the token gets nothing more.
+permissions:
+  contents: read
+
+# A newer commit on the same branch or PR cancels the run still in progress.
+# The event name is in the group so that a push to master can't cancel the daily run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Shared by all jobs, so the Node version is changed in one place.
+env:
+  NODE_VERSION: '26'
+
+# Three jobs. "sanity" waits for "framework-checks"; "dashboard-checks" runs on its own.
+jobs:
+  # Fast checks that need no browser and never contact Cricbuzz.
+  framework-checks:
+    name: Framework checks
+    runs-on: ubuntu-latest
+    # Stops a hung job instead of using the 6-hour default.
+    timeout-minutes: 10
+    steps:
+      # Fetch the repository onto the runner.
+      - uses: actions/checkout@v7
+
+      # Install Node and cache npm downloads between runs.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      # "ci" installs exactly what package-lock.json lists.
+      - run: npm ci
+
+      # Catch TypeScript errors in src/.
+      - run: npm run typecheck
+
+      # A dry run exits 0 even with undefined steps, so check its summary too.
+      - name: Check sanity steps are all defined
+        shell: bash
+        run: |
+          npm run test:smoke -- --dry-run 2>&1 | tee dry-run.log
+          if ! grep -Eq '^[1-9][0-9]* scenarios?' dry-run.log; then
+            echo "::error::No sanity scenarios were selected"
+            exit 1
+          fi
+          if grep -Eq 'undefined|ambiguous' dry-run.log; then
+            echo "::error::Sanity scenarios have undefined or ambiguous steps"
+            exit 1
+          fi
+
+  # The dashboard is a separate pair of npm projects. It is only checked and built here;
+  # no scenarios are started from it.
+  dashboard-checks:
+    name: Dashboard checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          # Each dashboard project has its own lockfile.
+          cache-dependency-path: |
+            dashboard/server/package-lock.json
+            dashboard/web/package-lock.json
+
+      # Server: install and typecheck. Web: install, lint and build.
+      - run: npm ci --prefix dashboard/server
+      - run: npm --prefix dashboard/server run typecheck
+      - run: npm ci --prefix dashboard/web
+      - run: npm --prefix dashboard/web run lint
+      - run: npm --prefix dashboard/web run build
+
+  # Runs the sanity scenarios in a real browser against the live site.
+  sanity:
+    name: Sanity tests
+    # Don't start a browser if the framework checks fail.
+    needs: framework-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # There is no .env on the runner, and the framework defaults to headed.
+      HEADLESS: 'true'
+      BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      # Download Chromium and the Linux libraries it needs.
+      - run: npx playwright install --with-deps chromium
+
+      # A failed scenario fails the job.
+      - name: Run sanity scenarios
+        run: npm run test:smoke
+
+      # Also fails the job if the run passed without executing any scenario.
+      - name: Summarize results
+        if: ${{ !cancelled() }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const file = 'reports/latest/report.json';
+          const scenarios = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).scenarios : [];
+          const rows = scenarios.map((s) => `| ${s.name} | ${s.status} |`);
+          fs.appendFileSync(
+            process.env.GITHUB_STEP_SUMMARY,
+            ['## Sanity results', '', '| Scenario | Status |', '| --- | --- |', ...rows, ''].join('\n'),
+          );
+          if (scenarios.length === 0) {
+            console.log('::error::No scenarios were reported');
+            process.exit(1);
+          }
+          NODE
+
+      # Both folders, because the HTML report links to screenshots in reports/artifacts.
+      # "!cancelled()" keeps the report even when scenarios fail.
+      - name: Upload report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sanity-report
+          path: |
+            reports/latest/
+            reports/artifacts/
+          if-no-files-found: warn
+          retention-days: 14

@@ -11,7 +11,7 @@ Feature: Live Scores - Match Card Content
 
   @happy
   Scenario: TC17 - Match card shows all required fields
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     When I inspect every visible match card
     Then each card should be a link with an href matching "/live-cricket-scores/{matchId}/{slug}"
     And each card should show a description line in the format "<match desc> • <city>, <venue>"
@@ -23,7 +23,7 @@ Feature: Live Scores - Match Card Content
 
   @regression
   Scenario: TC18 - Matches are grouped under series headers
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores"
+    Given I am on the Live Scores page, reached from the home page
     When I inspect each series header and the cards beneath it
     Then each series header should be a link to "/cricket-series/{id}/{slug}/matches"
     And each series group should contain one or more cards
@@ -32,7 +32,7 @@ Feature: Live Scores - Match Card Content
 
   @equivalence
   Scenario Outline: TC19 - Score format matches the match format
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores/recent-matches"
+    Given I am on the "Recent" tab, reached from the home page
     When I pick one card whose description contains "<format>"
     Then the score should conform to the "<format>" rule
     And the overs decimal part should be between 0 and 5
@@ -61,7 +61,7 @@ Feature: Live Scores - Match Card Content
 
   @regression
   Scenario: TC21 - Winning team score consistency on result cards
-    Given I am on "https://www.cricbuzz.com/cricket-match/live-scores/recent-matches"
+    Given I am on the "Recent" tab, reached from the home page
     When I select a non-Test result card whose status is "<Team> won by N runs" or "<Team> won by N wkts"
     Then the team named in the status should be one of the two teams shown on the card
     And if the status is "won by N runs", the winner's runs minus the loser's runs should equal N, skipping matches where DLS is mentioned

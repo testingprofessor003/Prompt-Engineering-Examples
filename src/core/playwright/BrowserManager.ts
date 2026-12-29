@@ -27,8 +27,8 @@ export class BrowserManager {
   private context: BrowserContext | undefined;
   private page: Page | undefined;
 
-  static async launchShared(): Promise<void> {
-    if (BrowserManager.browser) return;
+  static async launchShared(): Promise<Browser> {
+    if (BrowserManager.browser) return BrowserManager.browser;
     const launcher = { chromium, firefox, webkit }[config.browserName];
 
     // --start-maximized / --auto-open-devtools-for-tabs are Chromium command-line switches;
@@ -44,6 +44,7 @@ export class BrowserManager {
       slowMo: config.slowMoMs,
       ...(args.length > 0 ? { args } : {}),
     });
+    return BrowserManager.browser;
   }
 
   static async closeShared(): Promise<void> {

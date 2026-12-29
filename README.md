@@ -9,7 +9,7 @@
 | Playwright | 1.66.1, Chromium browser already installed (`chromium-1260`) |
 | TypeScript | 7.1.2 (latest; native-compiler line — see "TypeScript 7 notes" below) |
 | Cucumber | @cucumber/cucumber 13.3.0, CLI verified via `--help` |
-| Reporter | multiple-cucumber-html-reporter 4.7.1 (ESM-only package, loaded via dynamic `import()`) |
+| Reporter | Custom step/activity report (`src/core/reporting`, `src/support/reportHooks.ts`) |
 
 ## Layout
 
@@ -18,8 +18,8 @@ src/
   core/
     playwright/     "package" of all Playwright functions: BrowserManager (lifecycle),
                      config (env-driven), NavigationActions, ElementActions
-    reporting/       "package" of reporting utilities: logger, screenshot/attachment
-                     helpers, HTML report generator (wraps multiple-cucumber-html-reporter)
+    reporting/       "package" of reporting utilities: logger,
+                     activity recorder, custom JSON + HTML report
   pages/
     LiveScoresPage.ts   Page object for /cricket-match/live-scores and its tabs
   support/
@@ -31,7 +31,7 @@ src/
 specs/features/*.feature  The 7 Gherkin files (35 scenarios) written earlier this session
 cucumber.cjs         Two profiles: "default" (navigation feature only) and "full" (all
                      features, for --dry-run visibility into what's left to automate)
-reports/             Generated output (gitignored): json/, html/
+reports/             Generated output (gitignored): latest/, runs/, artifacts/
 ```
 
 `src/core/playwright` and `src/core/reporting` are plain folders, not npm workspaces —
@@ -45,7 +45,7 @@ npm run typecheck        # tsc --noEmit across src/
 npm test                  # runs the "default" profile — navigation feature only
 npm run test:smoke        # same feature, @smoke-tagged scenarios only
 npm run test:dry-run:all  # binds every feature file, lists undefined steps, doesn't execute
-npm run report:html       # reads reports/json/cucumber-report.json -> reports/html/index.html
+npm run report:html       # re-renders reports/latest/index.html from reports/latest/report.json
 ```
 
 ## What's actually automated vs. what's scaffolded

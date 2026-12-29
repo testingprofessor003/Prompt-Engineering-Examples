@@ -35,6 +35,10 @@ export interface FrameworkConfig {
   recordVideo: boolean;
   /** Record a Playwright trace per scenario (saved under `${artifactsDir}/traces`). */
   recordTrace: boolean;
+  /** Screenshot after every step (failed steps are always captured). */
+  captureScreenshots: boolean;
+  /** Where report.json and index.html are written. */
+  reportDir: string;
   /** Where videos/traces are written. A dashboard run points this at its own run folder. */
   artifactsDir: string;
 }
@@ -68,6 +72,8 @@ export const config: FrameworkConfig = {
   devtools: readBool('DEVTOOLS', false),
   recordVideo: readBool('RECORD_VIDEO', false),
   recordTrace: readBool('RECORD_TRACE', false),
+  captureScreenshots: readBool('CAPTURE_SCREENSHOTS', false),
+  reportDir: path.resolve(process.env.REPORT_DIR || 'reports/latest'),
   artifactsDir: process.env.ARTIFACTS_DIR
     ? path.resolve(process.env.ARTIFACTS_DIR)
     : path.resolve(process.cwd(), 'reports/artifacts'),
